@@ -78,7 +78,6 @@ test("CVE aliases freeze the original advisory text and disjoint version events"
       advisoryDetails: advisories,
     }),
   ).toEqual([]);
-  expect(advisories[0]!.sha256).toMatch(/^[a-f0-9]{64}$/);
 });
 
 test("blocked OSV falls back to published GitHub records for this CVE and keeps their ranges", async () => {
@@ -100,6 +99,10 @@ test("blocked OSV falls back to published GitHub records for this CVE and keeps 
         vulnerable_version_range: "< 1.3.0",
         first_patched_version: "1.3.0",
         vulnerable_functions: [],
+      },
+      {
+        package: { ecosystem: "pip", name: "exact" },
+        vulnerable_version_range: "= 1.2.0",
       },
       {
         package: { ecosystem: "pip", name: "other" },
@@ -143,6 +146,13 @@ test("blocked OSV falls back to published GitHub records for this CVE and keeps 
   });
   expect(check("1.3.0")).toMatchObject({ affected: false });
   expect(check("1.2.0", "PyPI:other")).toMatchObject({ affected: null });
+  expect(check("1.2.0", "PyPI:exact")).toMatchObject({
+    affected: true,
+    advisories: [{ id: ghsa, vulnerableVersionRange: "= 1.2.0" }],
+  });
+  expect(check("1.2", "PyPI:exact")).toMatchObject({ affected: true });
+  expect(check("1.2+local", "PyPI:exact")).toMatchObject({ affected: true });
+  expect(check("1.2.1", "PyPI:exact")).toMatchObject({ affected: false });
 });
 
 test.each(["not found", "unreachable"])(
@@ -235,7 +245,6 @@ test("inferred sinks cannot attribute PyPI aliases shared with another ecosystem
         {
           id,
           url: "https://example.invalid/advisory",
-          sha256: "a".repeat(64),
           affected: [
             { package: { ecosystem: otherEcosystem, name: "Sample_Codec" } },
           ],
@@ -292,7 +301,6 @@ test("frozen advisories match Python distribution aliases only in their ecosyste
     {
       id,
       url: "https://example.invalid/advisory",
-      sha256: "a".repeat(64),
       affected: [
         {
           package: { ecosystem: "PyPI", name: "Sample.._Codec" },
@@ -324,7 +332,6 @@ test("a frozen PyPI version list only excludes releases it can compare", () => {
       {
         id: "test-advisory",
         url: "https://example.invalid/advisory",
-        sha256: "a".repeat(64),
         affected: [{ package: pkg, versions }],
       },
     ]);
